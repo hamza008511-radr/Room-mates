@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Roommates</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #f5f0e8;
+    --card: #ffffff;
+    --accent: #e63946;
+    --text: #1a1a2e;
+    --text2: #555;
+    --border: #e0d9cc;
+    --shadow: 0 4px 20px rgba(0,0,0,0.10);
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    font-family: 'Tajawal', sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: var(--card);
+    border-bottom: 2px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: var(--shadow);
+  }
+  .header-title {
+    background: var(--accent);
+    color: #fff;
+    font-size: 1.15rem;
+    font-weight: 800;
+    padding: 6px 22px;
+    border-radius: 8px;
+    letter-spacing: 1px;
+  }
+  .menu-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 4px;
+  }
+  .menu-btn span {
+    display: block;
+    width: 26px;
+    height: 3px;
+    background: var(--text);
+    border-radius: 3px;
+    transition: all 0.3s;
+  }
+
+  /* ── GRID ── */
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 20px 16px;
+  }
+  .member-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    border: 1.5px solid var(--border);
+  }
+  .member-card:active { transform: scale(0.97); }
+  .member-card:hover { transform: translateY(-3px); box-shadow: 0 8px 30px rgba(0,0,0,0.13); }
+  .card-img {
+    width: 100%;
+    aspect-ratio: 1/1;
+    object-fit: cover;
+    background: #e8e2d8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3rem;
+  }
+  .card-img img { width: 100%; height: 100%; object-fit: cover; }
+  .card-name {
+    text-align: center;
+    padding: 8px 6px 10px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--text);
+    border-top: 2px solid var(--accent);
+    background: #fafaf7;
+  }
+
+  /* ── EMPTY STATE ── */
+  .empty-state {
+    grid-column: 1/-1;
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text2);
+    font-size: 1rem;
+  }
+  .empty-state svg { margin-bottom: 14px; opacity: 0.3; }
+
+  /* ── SLIDE MENU ── */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 200;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .overlay.open { opacity: 1; pointer-events: all; }
+  .slide-menu {
+    position: fixed;
+    top: 0; right: -320px;
+    width: 300px;
+    height: 100%;
+    background: var(--card);
+    z-index: 300;
+    transition: right 0.35s cubic-bezier(.4,0,.2,1);
+    display: flex;
+    flex-direction: column;
+    box-shadow: -6px 0 30px rgba(0,0,0,0.15);
+  }
+  .slide-menu.open { right: 0; }
+  .slide-menu-header {
+    background: var(--accent);
+    color: #fff;
+    padding: 22px 20px 18px;
+    font-size: 1.1rem;
+    font-weight: 800;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .close-btn {
+    background: rgba(255,255,255,0.2);
+    border: none;
+    color: #fff;
+    font-size: 1.3rem;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .menu-items { padding: 14px 0; flex: 1; overflow-y: auto; }
+  .menu-item {
+    padding: 16px 24px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.2s;
+    color: var(--text);
+  }
+  .menu-item:hover { background: #f5f0e8; }
+  .menu-item .icon { font-size: 1.3rem; width: 28px; text-align: center; }
+  .menu-footer {
+    padding: 16px 20px;
+    font-size: 0.78rem;
+    color: var(--text2);
+    border-top: 1px solid var(--border);
+    text-align: center;
+  }
+
+  /* ── MODALS ── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 400;
+    display: flex;
+    align-items: flex-end;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--card);
+    border-radius: 22px 22px 0 0;
+    width: 100%;
+    max-height: 92vh;
+    overflow-y: auto;
+    transform: translateY(100%);
+    transition: transform 0.4s cubic-bezier(.4,0,.2,1);
+    padding-bottom: 30px;
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-handle {
+    width: 40px; height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin: 12px auto 6px;
+  }
+  .modal-close {
+    position: absolute;
+    top: 14px; right: 18px;
+    background: #f0ece4;
+    border: none;
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    font-size: 1.1rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text);
+  }
+
+  /* ── PERSON DETAIL MODAL ── */
+  .person-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 20px 20px;
+    background: linear-gradient(180deg, #f5f0e8 0%, #fff 100%);
+    border-bottom: 1px solid var(--border);
+  }
+  .person-avatar {
+    width: 110px; height: 110px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 4px solid var(--accent);
+    background: #e8e2d8;
+    font-size: 3rem;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    margin-bottom: 12px;
+    position: relative;
+  }
+  .person-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .person-name-big {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .person-work {
+    font-size: 0.88rem;
+    color: var(--text2);
+    margin-top: 2px;
+  }
+  .info-grid {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .info-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 12px 16px;
+    background: #f9f6f0;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  .info-icon { font-size: 1.3rem; min-width: 28px; text-align: center; margin-top: 1px; }
+  .info-content { flex: 1; }
+  .info-label { font-size: 0.72rem; color: var(--text2); font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
+  .info-value { font-size: 0.97rem; font-weight: 700; color: var(--text); margin-top: 2px; word-break: break-all; }
+  .whatsapp-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #25D366;
+    color: #fff;
+    padding: 13px 20px;
+    border-radius: 12px;
+    margin: 0 20px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    width: calc(100% - 40px);
+    justify-content: center;
+    text-decoration: none;
+    transition: background 0.2s;
+  }
+  .whatsapp-btn:hover { background: #1ebd5a; }
+  .edit-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--accent);
+    color: #fff;
+    padding: 13px 20px;
+    border-radius: 12px;
+    margin: 10px 20px 0;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    width: calc(100% - 40px);
+    justify-content: center;
+    transition: background 0.2s;
+  }
+  .edit-btn:hover { background: #c1121f; }
+
+  /* ── ADD / EDIT FORM ── */
+  .form-modal { padding: 0 20px 20px; }
+  .form-title {
+    font-size: 1.2rem;
+    font-weight: 800;
+    padding: 16px 20px 14px;
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+    margin: 0 -20px 20px;
+  }
+  .form-group { margin-bottom: 14px; }
+  .form-group label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text2);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .form-group input, .form-group select, .form-group textarea {
+    width: 100%;
+    padding: 12px 14px;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    font-size: 0.97rem;
+    font-family: 'Tajawal', sans-serif;
+    background: #faf8f4;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    border-color: var(--accent);
+  }
+  .form-group textarea { resize: vertical; min-height: 80px; }
+  .img-upload-area {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    background: #faf8f4;
+    transition: border-color 0.2s;
+  }
+  .img-upload-area:hover { border-color: var(--accent); }
+  .img-upload-area img { max-height: 120px; border-radius: 8px; }
+  .img-upload-area input { display: none; }
+  .submit-btn {
+    width: 100%;
+    padding: 14px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    font-size: 1.05rem;
+    font-weight: 800;
+    font-family: 'Tajawal', sans-serif;
+    cursor: pointer;
+    margin-top: 6px;
+    transition: background 0.2s;
+  }
+  .submit-btn:hover { background: #c1121f; }
+  .submit-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+  /* ── PASSWORD MODAL ── */
+  .pw-modal { padding: 30px 24px; text-align: center; }
+  .pw-modal h3 { font-size: 1.2rem; font-weight: 800; margin-bottom: 6px; }
+  .pw-modal p { font-size: 0.88rem; color: var(--text2); margin-bottom: 20px; }
+  .pw-input {
+    width: 100%;
+    padding: 14px;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    font-size: 1.1rem;
+    font-family: 'Tajawal', sans-serif;
+    text-align: center;
+    letter-spacing: 6px;
+    outline: none;
+    margin-bottom: 14px;
+    background: #faf8f4;
+  }
+  .pw-input:focus { border-color: var(--accent); }
+  .pw-error { color: var(--accent); font-size: 0.85rem; margin-bottom: 10px; display: none; }
+
+  /* ── LANG TABS ── */
+  .lang-tabs {
+    display: flex;
+    gap: 8px;
+    padding: 14px 20px 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .lang-tab {
+    padding: 7px 16px;
+    border-radius: 8px 8px 0 0;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    background: #f0ece4;
+    color: var(--text2);
+    border: none;
+    font-family: 'Tajawal', sans-serif;
+    transition: all 0.2s;
+  }
+  .lang-tab.active { background: var(--accent); color: #fff; }
+
+  /* ── ABOUT US ── */
+  .about-content { padding: 20px; }
+  .about-content p { line-height: 1.7; color: var(--text2); font-size: 0.95rem; }
+
+  /* ── PREVIOUS MEMBERS ── */
+  .prev-member {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .prev-member:hover { background: #f9f6f0; }
+  .prev-avatar {
+    width: 50px; height: 50px;
+    border-radius: 50%;
+    background: #e0d9cc;
+    font-size: 1.5rem;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .prev-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .prev-info { flex: 1; }
+  .prev-name { font-weight: 700; font-size: 0.97rem; }
+  .prev-date { font-size: 0.78rem; color: var(--text2); margin-top: 2px; }
+  .prev-badge {
+    font-size: 0.72rem;
+    background: #f0ece4;
+    color: var(--text2);
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-weight: 600;
+  }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    bottom: 30px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #1a1a2e;
+    color: #fff;
+    padding: 12px 24px;
+    border-radius: 50px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    z-index: 999;
+    transition: transform 0.3s;
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ── RTL support ── */
+  [dir="rtl"] .slide-menu { right: auto; left: -320px; }
+  [dir="rtl"] .slide-menu.open { left: 0; right: auto; }
+  [dir="rtl"] .modal-close { right: auto; left: 18px; }
+  [dir="rtl"] .info-row { flex-direction: row-reverse; }
+  [dir="rtl"] .info-content { text-align: right; }
+
+  /* ── SECTION HEADER ── */
+  .section-header {
+    padding: 6px 20px 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-line { flex: 1; height: 1px; background: var(--border); }
+  .section-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+
+  .spinner {
+    width: 32px; height: 32px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    margin: 40px auto;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-state { grid-column: 1/-1; display: flex; justify-content: center; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div style="width:40px"></div>
+  <div class="header-title" id="headerTitle">🏠 ROOMMATES</div>
+  <button class="menu-btn" onclick="openMenu()">
+    <span></span><span></span><span></span>
+  </button>
+</div>
+
+<!-- GRID -->
+<div class="grid" id="membersGrid">
+  <div class="loading-state"><div class="spinner"></div></div>
+</div>
+
+<!-- OVERLAY -->
+<div class="overlay" id="overlay" onclick="closeMenu()"></div>
+
+<!-- SLIDE MENU -->
+<div class="slide-menu" id="slideMenu">
+  <div class="slide-menu-header">
+    <span id="menuTitle">Menu</span>
+    <button class="close-btn" onclick="closeMenu()">✕</button>
+  </div>
+  <div class="menu-items">
+    <div class="menu-item" onclick="openAddMember()">
+      <span class="icon">➕</span>
+      <span data-i18n="addMember">Add Member</span>
+    </div>
+    <div class="menu-item" onclick="openPrevMembers()">
+      <span class="icon">👥</span>
+      <span data-i18n="prevMembers">Previous Members</span>
+    </div>
+    <div class="menu-item" onclick="openAboutUs()">
+      <span class="icon">ℹ️</span>
+      <span data-i18n="aboutUs">About Us</span>
+    </div>
+    <div class="menu-item" style="border-top: 2px solid var(--border); margin-top: 8px; padding-top: 16px;">
+      <span class="icon">🌐</span>
+      <span data-i18n="language">Language</span>
+      <div style="margin-left:auto; display:flex; gap:6px;">
+        <button onclick="setLang('en'); event.stopPropagation()" style="padding:4px 10px; border-radius:6px; border:1.5px solid var(--border); background:#f5f0e8; font-family:Tajawal; font-size:0.8rem; cursor:pointer; font-weight:700;">EN</button>
+        <button onclick="setLang('ur'); event.stopPropagation()" style="padding:4px 10px; border-radius:6px; border:1.5px solid var(--border); background:#f5f0e8; font-family:Tajawal; font-size:0.8rem; cursor:pointer; font-weight:700;">اردو</button>
+        <button onclick="setLang('ar'); event.stopPropagation()" style="padding:4px 10px; border-radius:6px; border:1.5px solid var(--border); background:#f5f0e8; font-family:Tajawal; font-size:0.8rem; cursor:pointer; font-weight:700;">عربي</button>
+      </div>
+    </div>
+  </div>
+  <div class="menu-footer">Roommates Manager v1.0</div>
+</div>
+
+<!-- PERSON DETAIL MODAL -->
+<div class="modal-overlay" id="personModal">
+  <div class="modal" style="position:relative;">
+    <div class="modal-handle"></div>
+    <button class="modal-close" onclick="closeModal('personModal')">✕</button>
+    <div class="person-header">
+      <div class="person-avatar" id="personAvatar">👤</div>
+      <div class="person-name-big" id="personNameBig">—</div>
+      <div class="person-work" id="personWorkSub">—</div>
+    </div>
+    <div class="info-grid" id="personInfoGrid"></div>
+    <a class="whatsapp-btn" id="whatsappBtn" href="#" target="_blank">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
+      <span data-i18n="openWhatsapp">Open WhatsApp</span>
+    </a>
+    <button class="edit-btn" id="editPersonBtn" onclick="editCurrentPerson()">
+      ✏️ <span data-i18n="editMember">Edit Member</span>
+    </button>
+  </div>
+</div>
+
+<!-- ADD/EDIT MEMBER MODAL -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal" style="position:relative;">
+    <div class="modal-handle"></div>
+    <button class="modal-close" onclick="closeModal('addModal')">✕</button>
+    <div class="form-modal">
+      <div class="form-title" id="formTitle" data-i18n="addMember">Add Member</div>
+
+      <div class="form-group">
+        <label data-i18n="photo">📷 Photo</label>
+        <div class="img-upload-area" onclick="document.getElementById('photoInput').click()">
+          <input type="file" id="photoInput" accept="image/*" onchange="previewPhoto(this)">
+          <div id="photoPreview">
+            <div style="font-size:2.5rem; margin-bottom:6px;">📷</div>
+            <div style="font-size:0.85rem; color:var(--text2);" data-i18n="tapToUpload">Tap to upload photo</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label data-i18n="fullName">Full Name</label>
+        <input type="text" id="fName" placeholder="e.g. Ahmed Ali">
+      </div>
+      <div class="form-group">
+        <label data-i18n="age">Age</label>
+        <input type="number" id="fAge" placeholder="e.g. 28">
+      </div>
+      <div class="form-group">
+        <label data-i18n="gender">Gender</label>
+        <select id="fGender">
+          <option value="">— Select —</option>
+          <option value="Male">Male / مرد / ذكر</option>
+          <option value="Female">Female / عورت / أنثى</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label data-i18n="iqama">Iqama Number</label>
+        <input type="text" id="fIqama" placeholder="e.g. 2xxxxxxxxx">
+      </div>
+      <div class="form-group">
+        <label data-i18n="work">Work / Job</label>
+        <input type="text" id="fWork" placeholder="e.g. Delivery Rider">
+      </div>
+      <div class="form-group">
+        <label data-i18n="phone">Phone Number</label>
+        <input type="tel" id="fPhone" placeholder="+966...">
+      </div>
+      <div class="form-group">
+        <label data-i18n="whatsapp">WhatsApp Number</label>
+        <input type="tel" id="fWhatsapp" placeholder="+966...">
+      </div>
+      <div class="form-group">
+        <label data-i18n="email">Email Address</label>
+        <input type="email" id="fEmail" placeholder="example@email.com">
+      </div>
+      <div class="form-group">
+        <label data-i18n="status">Status</label>
+        <select id="fStatus">
+          <option value="active">Active / موجود / حالي</option>
+          <option value="previous">Previous / سابق / سابق</option>
+        </select>
+      </div>
+
+      <button class="submit-btn" id="submitBtn" onclick="submitMember()">
+        <span data-i18n="save">Save Member</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- PASSWORD MODAL -->
+<div class="modal-overlay" id="pwModal">
+  <div class="modal" style="position:relative; max-height:60vh;">
+    <div class="modal-handle"></div>
+    <button class="modal-close" onclick="closeModal('pwModal')">✕</button>
+    <div class="pw-modal">
+      <div style="font-size:2.5rem; margin-bottom:10px;">🔑</div>
+      <h3 data-i18n="enterPassword">Enter Password</h3>
+      <p data-i18n="passwordRequired">This section is protected.</p>
+      <div class="pw-error" id="pwError" data-i18n="wrongPassword">Wrong password! Try again.</div>
+      <input type="password" class="pw-input" id="pwInput" placeholder="••••••" maxlength="20" onkeydown="if(event.key==='Enter')checkPassword()">
+      <button class="submit-btn" onclick="checkPassword()">
+        <span data-i18n="unlock">Unlock</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ABOUT US MODAL -->
+<div class="modal-overlay" id="aboutModal">
+  <div class="modal" style="position:relative;">
+    <div class="modal-handle"></div>
+    <button class="modal-close" onclick="closeModal('aboutModal')">✕</button>
+    <div style="padding:16px 20px; font-size:1.15rem; font-weight:800; border-bottom:1px solid var(--border);" data-i18n="aboutUs">About Us</div>
+    <div class="about-content" id="aboutContent">
+      <p id="aboutText" style="white-space:pre-wrap;">Welcome to our Roommates Manager! 🏠<br><br>We are a team of delivery riders living together in Jeddah, Saudi Arabia. This app helps us stay connected and organized.<br><br>Use this app to manage roommates info, contact each other quickly, and keep records of all members past and present.</p>
+    </div>
+    <div style="padding:0 20px 10px;">
+      <button class="submit-btn" onclick="openEditAbout()">✏️ <span data-i18n="editAbout">Edit About Us</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT ABOUT MODAL -->
+<div class="modal-overlay" id="editAboutModal">
+  <div class="modal" style="position:relative;">
+    <div class="modal-handle"></div>
+    <button class="modal-close" onclick="closeModal('editAboutModal')">✕</button>
+    <div class="form-modal">
+      <div class="form-title" data-i18n="editAbout">Edit About Us</div>
+      <div class="form-group">
+        <label data-i18n="aboutText">About Text</label>
+        <textarea id="editAboutText" rows="8"></textarea>
+      </div>
+      <button class="submit-btn" onclick="saveAbout()"><span data-i18n="save">Save</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- PREV MEMBERS MODAL -->
+<div class="modal-overlay" id="prevModal">
+  <div class="modal" style="position:relative;">
+    <div class="modal-handle"></div>
+    <button class="modal-close" onclick="closeModal('prevModal')">✕</button>
+    <div style="padding:16px 20px; font-size:1.15rem; font-weight:800; border-bottom:1px solid var(--border);" data-i18n="prevMembers">Previous Members</div>
+    <div id="prevMembersList"></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── SUPABASE CONFIG ──
+// Replace these with your actual Supabase project URL and anon key
+const SUPABASE_URL = 'https://tofzgovevurqkezlvvgh.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_ntJARtKeNFst2IIhd6SbVQ_Zk4E01YK';
+
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ── PASSWORD ──
+const APP_PASSWORD = 'aeiou'; // Change this!
+
+// ── STATE ──
+let currentLang = 'en';
+let members = [];
+let currentMember = null;
+let editingId = null;
+let pendingAction = null;
+let uploadedImageBase64 = null;
+
+// ── i18n ──
+const i18n = {
+  en: {
+    addMember: 'Add Member', prevMembers: 'Previous Members', aboutUs: 'About Us',
+    language: 'Language', openWhatsapp: 'Open WhatsApp', editMember: 'Edit Member',
+    photo: '📷 Photo', fullName: 'Full Name', age: 'Age', gender: 'Gender',
+    iqama: 'Iqama Number', work: 'Work / Job', phone: 'Phone Number',
+    whatsapp: 'WhatsApp Number', email: 'Email Address', status: 'Status',
+    save: 'Save Member', tapToUpload: 'Tap to upload photo',
+    enterPassword: 'Enter Password', passwordRequired: 'This section is protected.',
+    wrongPassword: 'Wrong password! Try again.', unlock: 'Unlock',
+    editAbout: 'Edit About Us', aboutText: 'About Text',
+    noMembers: 'No members yet.\nTap ☰ → Add Member to get started.',
+    noPrevMembers: 'No previous members.',
+    saved: 'Saved!', deleted: 'Removed!',
+    nameLabel: 'Name', ageLabel: 'Age', genderLabel: 'Gender',
+    iqamaLabel: 'Iqama', workLabel: 'Work', phoneLabel: 'Phone',
+    whatsappLabel: 'WhatsApp', emailLabel: 'Email',
+   menuTitle: 'Menu', headerTitle: '🏠 ROOMMATES',
+  },
+  ur: {
+    addMember: 'ممبر شامل کریں', prevMembers: 'سابقہ ممبران', aboutUs: 'ہمارے بارے میں',
+    language: 'زبان', openWhatsapp: 'واٹس ایپ کھولیں', editMember: 'ترمیم کریں',
+    photo: '📷 تصویر', fullName: 'پورا نام', age: 'عمر', gender: 'جنس',
+    iqama: 'اقامہ نمبر', work: 'کام / ملازمت', phone: 'فون نمبر',
+    whatsapp: 'واٹس ایپ نمبر', email: 'ای میل', status: 'حیثیت',
+    save: 'محفوظ کریں', tapToUpload: 'تصویر اپلوڈ کریں',
+    enterPassword: 'پاسورڈ درج کریں', passwordRequired: 'یہ سیکشن محفوظ ہے۔',
+    wrongPassword: 'غلط پاسورڈ! دوبارہ کوشش کریں۔', unlock: 'کھولیں',
+    editAbout: 'ہمارے بارے میں ترمیم', aboutText: 'متن',
+    noMembers: 'ابھی کوئی ممبر نہیں۔\n☰ دبائیں → ممبر شامل کریں',
+    noPrevMembers: 'کوئی سابقہ ممبر نہیں۔',
+    saved: 'محفوظ ہو گیا!', deleted: 'حذف ہو گیا!',
+    nameLabel: 'نام', ageLabel: 'عمر', genderLabel: 'جنس',
+    iqamaLabel: 'اقامہ', workLabel: 'کام', phoneLabel: 'فون',
+    whatsappLabel: 'واٹس ایپ', emailLabel: 'ای میل',
+    menuTitle: 'مینو', headerTitle: '🏠 ہم جولی',
+  },
+  ar: {
+    addMember: 'إضافة عضو', prevMembers: 'الأعضاء السابقون', aboutUs: 'من نحن',
+    language: 'اللغة', openWhatsapp: 'فتح واتساب', editMember: 'تعديل',
+    photo: '📷 الصورة', fullName: 'الاسم الكامل', age: 'العمر', gender: 'الجنس',
+    iqama: 'رقم الإقامة', work: 'العمل', phone: 'رقم الهاتف',
+    whatsapp: 'رقم واتساب', email: 'البريد الإلكتروني', status: 'الحالة',
+    save: 'حفظ', tapToUpload: 'انقر لرفع صورة',
+    enterPassword: 'أدخل كلمة المرور', passwordRequired: 'هذا القسم محمي.',
+    wrongPassword: 'كلمة مرور خاطئة! حاول مجدداً.', unlock: 'فتح',
+    editAbout: 'تعديل من نحن', aboutText: 'النص',
+    noMembers: 'لا يوجد أعضاء بعد.\nاضغط ☰ ← إضافة عضو',
+    noPrevMembers: 'لا يوجد أعضاء سابقون.',
+    saved: 'تم الحفظ!', deleted: 'تم الحذف!',
+    nameLabel: 'الاسم', ageLabel: 'العمر', genderLabel: 'الجنس',
+    iqamaLabel: 'الإقامة', workLabel: 'العمل', phoneLabel: 'الهاتف',
+    whatsappLabel: 'واتساب', emailLabel: 'البريد',
+    menuTitle: 'القائمة', headerTitle: '🏠 زملاء السكن',
+  }
+};
+
+function t(key) { return i18n[currentLang][key] || i18n.en[key] || key; }
+
+function setLang(lang) {
+  currentLang = lang;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = (lang === 'ar' || lang === 'ur') ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (el.tagName === 'INPUT' && el.type !== 'file') el.placeholder = t(key);
+    else el.textContent = t(key);
+  });
+  document.getElementById('headerTitle').textContent = t('headerTitle');
+  document.getElementById('menuTitle').textContent = t('menuTitle');
+  closeMenu();
+}
+
+// ── SUPABASE HELPERS ──
+async function loadMembers() {
+  try {
+    const { data, error } = await db.from('roommates').select('*').eq('status','active').order('created_at', { ascending: false });
+    if (error) throw error;
+    members = data || [];
+    renderGrid(members);
+  } catch(e) {
+    // Fallback: show demo if Supabase not configured
+    members = [];
+    renderGrid([]);
+    console.warn('Supabase not configured yet:', e.message);
+  }
+}
+
+async function loadPrevMembers() {
+  try {
+    const { data } = await db.from('roommates').select('*').eq('status','previous').order('created_at', { ascending: false });
+    return data || [];
+  } catch(e) { return []; }
+}
+
+async function saveMemberToDB(member) {
+  if (editingId) {
+    const { error } = await db.from('roommates').update(member).eq('id', editingId);
+    if (error) throw error;
+  } else {
+    const { error } = await db.from('roommates').insert([member]);
+    if (error) throw error;
+  }
+}
+
+// ── RENDER GRID ──
+function renderGrid(data) {
+  const grid = document.getElementById('membersGrid');
+  if (!data.length) {
+    grid.innerHTML = `<div class="empty-state">
+      <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <p style="white-space:pre-wrap;">${t('noMembers')}</p>
+    </div>`;
+    return;
+  }
+  grid.innerHTML = data.map(m => `
+    <div class="member-card" onclick="openPerson(${m.id})">
+      <div class="card-img">
+        ${m.photo ? `<img src="${m.photo}" alt="${m.name}" loading="lazy">` : '👤'}
+      </div>
+      <div class="card-name">${m.name || '—'}</div>
+    </div>
+  `).join('');
+}
+
+// ── OPEN PERSON ──
+function openPerson(id) {
+  const m = members.find(x => x.id === id);
+  if (!m) return;
+  currentMember = m;
+
+  const avatar = document.getElementById('personAvatar');
+  avatar.innerHTML = m.photo ? `<img src="${m.photo}" alt="${m.name}">` : '👤';
+
+  document.getElementById('personNameBig').textContent = m.name || '—';
+  document.getElementById('personWorkSub').textContent = m.work || '';
+
+  const infoRows = [
+    { icon: '👤', label: t('nameLabel'), value: m.name },
+    { icon: '🎂', label: t('ageLabel'), value: m.age },
+    { icon: '⚧', label: t('genderLabel'), value: m.gender },
+    { icon: '🪪', label: t('iqamaLabel'), value: m.iqama },
+    { icon: '💼', label: t('workLabel'), value: m.work },
+    { icon: '📞', label: t('phoneLabel'), value: m.phone },
+    { icon: '💬', label: t('whatsappLabel'), value: m.whatsapp },
+    { icon: '📧', label: t('emailLabel'), value: m.email },
+  ].filter(r => r.value);
+
+  document.getElementById('personInfoGrid').innerHTML = infoRows.map(r => `
+    <div class="info-row">
+      <div class="info-icon">${r.icon}</div>
+      <div class="info-content">
+        <div class="info-label">${r.label}</div>
+        <div class="info-value">${r.value}</div>
+      </div>
+    </div>
+  `).join('');
+
+  const wa = m.whatsapp ? m.whatsapp.replace(/[^0-9+]/g,'') : '';
+  const waBtn = document.getElementById('whatsappBtn');
+  if (wa) {
+    waBtn.href = `https://wa.me/${wa.replace('+','')}`;
+    waBtn.style.display = 'flex';
+  } else {
+    waBtn.style.display = 'none';
+  }
+
+  openModal('personModal');
+}
+
+// ── EDIT CURRENT PERSON ──
+function editCurrentPerson() {
+  if (!currentMember) return;
+  closeModal('personModal');
+  requirePassword(() => openAddFormWith(currentMember));
+}
+
+function openAddFormWith(m) {
+  editingId = m ? m.id : null;
+  uploadedImageBase64 = null;
+
+  document.getElementById('formTitle').textContent = m ? t('editMember') : t('addMember');
+  document.getElementById('fName').value = m?.name || '';
+  document.getElementById('fAge').value = m?.age || '';
+  document.getElementById('fGender').value = m?.gender || '';
+  document.getElementById('fIqama').value = m?.iqama || '';
+  document.getElementById('fWork').value = m?.work || '';
+  document.getElementById('fPhone').value = m?.phone || '';
+  document.getElementById('fWhatsapp').value = m?.whatsapp || '';
+  document.getElementById('fEmail').value = m?.email || '';
+  document.getElementById('fStatus').value = m?.status || 'active';
+
+  const prev = document.getElementById('photoPreview');
+  if (m?.photo) {
+    prev.innerHTML = `<img src="${m.photo}" style="max-height:120px;border-radius:8px;">`;
+    uploadedImageBase64 = m.photo;
+  } else {
+    prev.innerHTML = `<div style="font-size:2.5rem; margin-bottom:6px;">📷</div><div style="font-size:0.85rem; color:var(--text2);">${t('tapToUpload')}</div>`;
+  }
+
+  openModal('addModal');
+}
+
+// ── ADD MEMBER ──
+function openAddMember() {
+  closeMenu();
+  requirePassword(() => openAddFormWith(null));
+}
+
+async function submitMember() {
+  const name = document.getElementById('fName').value.trim();
+  if (!name) { showToast('Enter a name!'); return; }
+
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.textContent = '...';
+
+  const member = {
+    name,
+    age: document.getElementById('fAge').value || null,
+    gender: document.getElementById('fGender').value || null,
+    iqama: document.getElementById('fIqama').value || null,
+    work: document.getElementById('fWork').value || null,
+    phone: document.getElementById('fPhone').value || null,
+    whatsapp: document.getElementById('fWhatsapp').value || null,
+    email: document.getElementById('fEmail').value || null,
+    status: document.getElementById('fStatus').value,
+    photo: uploadedImageBase64 || null,
+  };
+
+  try {
+    await saveMemberToDB(member);
+    showToast(t('saved'));
+    closeModal('addModal');
+    await loadMembers();
+  } catch(e) {
+    showToast('Error: ' + e.message);
+  }
+
+  btn.disabled = false;
+  btn.textContent = t('save');
+}
+
+// ── PHOTO PREVIEW ──
+function previewPhoto(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    uploadedImageBase64 = e.target.result;
+    document.getElementById('photoPreview').innerHTML = `<img src="${uploadedImageBase64}" style="max-height:120px;border-radius:8px;">`;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ── PREVIOUS MEMBERS ──
+async function openPrevMembers() {
+  closeMenu();
+  const list = document.getElementById('prevMembersList');
+  list.innerHTML = '<div class="spinner" style="margin:30px auto;"></div>';
+  openModal('prevModal');
+  const prev = await loadPrevMembers();
+  if (!prev.length) {
+    list.innerHTML = `<div class="empty-state">${t('noPrevMembers')}</div>`;
+    return;
+  }
+  list.innerHTML = prev.map(m => `
+    <div class="prev-member" onclick="openPrevPerson(${m.id})">
+      <div class="prev-avatar">
+        ${m.photo ? `<img src="${m.photo}" alt="${m.name}">` : '👤'}
+      </div>
+      <div class="prev-info">
+        <div class="prev-name">${m.name}</div>
+        <div class="prev-date">${m.work || ''}</div>
+      </div>
+      <div class="prev-badge">Previous</div>
+    </div>
+  `).join('');
+}
+
+function openPrevPerson(id) {
+  // reuse person modal but load from prev
+  db.from('roommates').select('*').eq('id', id).single().then(({data}) => {
+    if (!data) return;
+    const orig = members;
+    members = [...members, data];
+    openPerson(id);
+    members = orig;
+  });
+}
+
+// ── ABOUT US ──
+function openAboutUs() {
+  closeMenu();
+  openModal('aboutModal');
+}
+
+function openEditAbout() {
+  closeModal('aboutModal');
+  requirePassword(() => {
+    document.getElementById('editAboutText').value = document.getElementById('aboutText').innerHTML.replace(/<br>/g,'\n');
+    openModal('editAboutModal');
+  });
+}
+
+async function saveAbout() {
+  const text = document.getElementById('editAboutText').value;
+  document.getElementById('aboutText').innerHTML = text.replace(/\n/g,'<br>');
+  // Optionally save to Supabase settings table
+  try {
+    await db.from('settings').upsert([{ key: 'about_text', value: text }]);
+  } catch(e) {}
+  showToast(t('saved'));
+  closeModal('editAboutModal');
+  openModal('aboutModal');
+}
+
+// ── PASSWORD ──
+function requirePassword(action) {
+  pendingAction = action;
+  document.getElementById('pwInput').value = '';
+  document.getElementById('pwError').style.display = 'none';
+  openModal('pwModal');
+}
+
+function checkPassword() {
+  const val = document.getElementById('pwInput').value;
+  if (val === APP_PASSWORD) {
+    closeModal('pwModal');
+    if (pendingAction) { pendingAction(); pendingAction = null; }
+  } else {
+    document.getElementById('pwError').style.display = 'block';
+    document.getElementById('pwInput').value = '';
+    document.getElementById('pwInput').focus();
+  }
+}
+
+// ── MODAL HELPERS ──
+function openModal(id) {
+  const el = document.getElementById(id);
+  el.classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// ── MENU ──
+function openMenu() {
+  document.getElementById('slideMenu').classList.add('open');
+  document.getElementById('overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeMenu() {
+  document.getElementById('slideMenu').classList.remove('open');
+  document.getElementById('overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// ── TOAST ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── INIT ──
+window.onload = () => {
+  loadMembers();
+};
+</script>
+</body>
+</html>
